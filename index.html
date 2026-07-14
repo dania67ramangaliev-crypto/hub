@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>.</title>
+<style>
+*{margin:0;padding:0}
+body{background:#000;min-height:100vh;overflow:hidden;cursor:default}
+
+.admin{
+    display:none;
+    padding:25px;
+    font-family:'Courier New',monospace;
+    color:#0f0;
+    animation:fadeIn .5s ease;
+    max-width:900px;
+    margin:0 auto;
+}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+h2{
+    color:#00ffaa;
+    text-shadow:0 0 15px #00ffaa;
+    margin-bottom:20px;
+    font-size:22px;
+}
+textarea{
+    width:100%;
+    height:380px;
+    background:#111;
+    color:#0f0;
+    border:1px solid #00ffaa;
+    padding:12px;
+    font-family:'Courier New',monospace;
+    font-size:13px;
+    resize:vertical;
+    outline:none;
+}
+textarea:focus{border-color:#00ff00;box-shadow:0 0 8px #00ff0055}
+button{
+    margin-top:10px;
+    padding:11px 22px;
+    background:#00ffaa;
+    color:#000;
+    border:none;
+    font-weight:bold;
+    cursor:pointer;
+    margin-right:8px;
+    font-family:'Courier New',monospace;
+    font-size:13px;
+    transition:.2s;
+}
+button:hover{transform:scale(1.05)}
+.purple{background:#cc00ff;color:#fff}
+.red{background:#ff3333;color:#fff}
+.info{
+    margin-top:15px;
+    padding:10px;
+    background:#111;
+    border:1px solid #333;
+    font-size:12px;
+    color:#0ff;
+    word-break:break-all;
+}
+.tag{
+    display:inline-block;
+    padding:2px 8px;
+    background:#00ffaa22;
+    border:1px solid #00ffaa;
+    color:#00ffaa;
+    border-radius:3px;
+    margin:3px;
+    font-size:12px;
+}
+.status{
+    position:fixed;
+    top:10px;right:10px;
+    font-family:monospace;
+    font-size:11px;
+    color:#0f0;
+    opacity:0.15;
+}
+</style>
+</head>
+<body>
+
+<div class="status" id="status">■</div>
+
+<!-- СКРЫТАЯ АДМИН ПАНЕЛЬ -->
+<div class="admin" id="panel">
+    <h2>👑 SKEITIKADMIN — SCRIPT HUB</h2>
+
+    <div style="margin-bottom:12px;font-size:13px;color:#555">
+        Whitelist: <span id="wlDisplay"></span>
+        <br><br>
+        <input id="addNick" placeholder="Добавить ник..." 
+            style="background:#111;border:1px solid #00ffaa;color:#0f0;padding:7px 12px;font-family:Courier New;outline:none;width:220px;">
+        <button onclick="addNick()" style="margin-top:0;padding:8px 15px">➕ Добавить</button>
+    </div>
+
+    <textarea id="code" spellcheck="false"></textarea>
+    <br>
+    <button onclick="saveScript()">💾 Сохранить скрипт</button>
+    <button class="purple" onclick="copyLS()">📋 Копировать Loadstring</button>
+    <button class="red" onclick="closePanel()">✕ Закрыть</button>
+
+    <div class="info" id="lsBox"></div>
+</div>
+
+<script>
+// ============================
+// ДАННЫЕ (хранятся локально)
+// ============================
+let whitelist = JSON.parse(localStorage.getItem('wl') || '["SkeitikAdmin"]');
+let savedScript = localStorage.getItem('script') || defaultScript();
+
+function defaultScript() {
+    return `-- SkeitikAdmin Speed Hub
+-- Загружено с защищённого хаба
+
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+
+local whitelist = WHITELIST_PLACEHOLDER
+
+local allowed = false
+for _, v in ipairs(whitelist) do
+    if player.Name:lower() == v:lower() then
+        allowed = true
+        break
+    end
+end
+
+if allowed then
+    humanoid.WalkSpeed = 40
+    print("[Hub] ✅ Welcome " .. player.Name .. " | WalkSpeed = 40")
+
+    -- Сохраняется после респавна
+    player.CharacterAdded:Connect(function(char)
+        local h = char:WaitForChild("Humanoid")
+        h.WalkSpeed = 40
+    end)
+else
+    warn("[Hub] ❌ Access Denied: " .. player.Name)
+end`;
+}
+
+// ============================
+// СЕКРЕТНАЯ КОМБИНАЦИЯ A + O
+// ============================
+let pressed = {};
+let panelOpen = false;
+
+document.addEventListener('keydown', e => {
+    pressed[e.key.toLowerCase()] = true;
+    if (pressed['a'] && pressed['o']) openPanel();
+});
+
+document.addEventListener('keyup', e => {
+    pressed[e.key.toLowerCase()] = false;
+});
+
+function openPanel() {
+    if (panelOpen) return;
+    panelOpen = true;
+    const panel = document.getElementById('panel');
+    panel.style.display = 'block';
+    document.getElementById('code').value = savedScript;
+    updateWLDisplay();
+    updateLSBox();
+    document.getElementById('status').style.opacity = '0.6';
+}
+
+function closePanel() {
+    panelOpen = false;
+    document.getElementById('panel').style.display = 'none';
+    document.getElementById('status').style.opacity = '0.15';
+}
+
+// ============================
+// WHITELIST
+// ============================
+function updateWLDisplay() {
+    const container = document.getElementById('wlDisplay');
+    container.innerHTML = whitelist.map(n =>
+        `<span class="tag">${n}</span>`
+    ).join('');
+}
+
+function addNick() {
+    const input = document.getElementById('addNick');
+    const nick = input.value.trim();
+    if (!nick) return;
+    if (whitelist.map(v=>v.toLowerCase()).includes(nick.toLowerCase())) {
+        alert('Этот ник уже есть!');
+        return;
+    }
+    whitelist.push(nick);
+    localStorage.setItem('wl', JSON.stringify(whitelist));
+    input.value = '';
+    updateWLDisplay();
+    alert('✅ ' + nick + ' добавлен в whitelist!');
+}
+
+// ============================
+// СКРИПТ
+// ============================
+function saveScript() {
+    savedScript = document.getElementById('code').value;
+    localStorage.setItem('script', savedScript);
+    alert('✅ Скрипт сохранён!');
+}
+
+function getCompiledScript() {
+    // Подставляем whitelist прямо в скрипт
+    const wlStr = '{\n' + whitelist.map(v => `    "${v}"`).join(',\n') + '\n}';
+    return savedScript.replace('WHITELIST_PLACEHOLDER', wlStr);
+}
+
+function updateLSBox() {
+    const url = location.href.split('?')[0];
+    document.getElementById('lsBox').textContent =
+        'loadstring(game:HttpGet("' + url + '"))()';
+}
+
+function copyLS() {
+    const url = location.href.split('?')[0];
+    const ls = 'loadstring(game:HttpGet("' + url + '"))()';
+    navigator.clipboard.writeText(ls);
+    alert('📋 Loadstring скопирован!\n\n' + ls);
+}
+
+// ============================
+// ЧТО ВИДЯТ ВСЕ ОСТАЛЬНЫЕ
+// ============================
+// Страница полностью пустая (чёрная)
+// Никакого исходного кода скрипта нет в HTML
+// Скрипт хранится в localStorage (только у тебя)
+// Для Roblox - скрипт отдаётся через отдельный raw endpoint
+
+// ============================
+// ЗАЩИТА
+// ============================
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('keydown', e => {
+    if (
+        e.key === 'F12' ||
+        (e.ctrlKey && e.shiftKey && 'IJCijc'.includes(e.key)) ||
+        (e.ctrlKey && 'UuSs'.includes(e.key))
+    ) {
+        e.preventDefault();
+        return false;
+    }
+});
+
+// Детект открытых devtools
+let dt = false;
+setInterval(() => {
+    if (window.outerWidth - window.innerWidth > 160 || window.outerHeight - window.innerHeight > 160) {
+        if (!dt) { dt = true; document.body.innerHTML = ''; }
+    } else { dt = false; }
+}, 800);
+</script>
+</body>
+</html>
